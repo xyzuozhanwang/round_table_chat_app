@@ -1,0 +1,36 @@
+{
+  "name": "round-table-chat-app",
+  "version": "1.0.0",
+  "description": "圆桌聊天小程序应用",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js"
+  },
+  "dependencies": {
+    "@xenova/transformers": "^2.15.0",
+    "axios": "^1.10.0",
+    "chokidar": "^4.0.3",
+    "cors": "^2.8.5",
+    "docx": "^9.5.1",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "fs-extra": "^11.3.0",
+    "mammoth": "^1.9.1",
+    "mongoose": "^7.5.0",
+    "multer": "^2.0.2",
+    "natural": "^8.1.0",
+    "node-nlp": "^5.0.0-alpha.5",
+    "nodejieba": "^3.4.4",
+    "onnxruntime-node": "^1.16.3",
+    "pdf-parse": "^1.1.1",
+    "socket.io": "^4.7.2",
+    "socket.io-client": "^4.8.1",
+    "uuid": "^9.0.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  },
+  "author": "",
+  "license": "ISC"
+}

@@ -1,0 +1,49 @@
+🔍 文件监控已启动，监控目录: /Users/marshuo/round_table_chat_app/knowledge_base
+🔄 正在初始化简化版 Embedding 服务...
+🔍 文件监控已启动，监控目录: /Users/marshuo/round_table_chat_app/knowledge_base
+🔄 正在初始化简化版 Embedding 服务...
+服务器运行在端口 3000
+知识库API: http://localhost:3000/api/knowledge-base
+本地知识库RAG API: http://localhost:3000/api/knowledge-rag
+增强版知识库RAG API: http://localhost:3000/api/enhanced-knowledge-rag
+初始化数据: POST http://localhost:3000/api/init-data
+📚 发现 4 个支持的文件
+📚 发现 4 个支持的文件
+✅ 知识库目录已创建: /Users/marshuo/round_table_chat_app/knowledge_base
+✅ 知识库目录已创建: /Users/marshuo/round_table_chat_app/knowledge_base
+📄 检测到新文件: /Users/marshuo/round_table_chat_app/knowledge_base/Lex Fridman 和马斯克访谈实录.md
+📄 检测到新文件: /Users/marshuo/round_table_chat_app/knowledge_base/居里夫人自传 (玛丽·居里) (Z-Library).pdf
+📄 检测到新文件: /Users/marshuo/round_table_chat_app/knowledge_base/我的思想与观念：爱因斯坦自选集（清华大学教授张卜天全新译作。一次与伟大灵魂的深度对话，一本书认识真实的爱因斯坦）(果麦经典) (阿尔伯特... (Z-Library).txt
+📄 检测到新文件: /Users/marshuo/round_table_chat_app/knowledge_base/爱因斯坦晚年文集 (爱因斯坦) (Z-Library).pdf
+📄 检测到新文件: /Users/marshuo/round_table_chat_app/knowledge_base/Lex Fridman 和马斯克访谈实录.md
+📄 检测到新文件: /Users/marshuo/round_table_chat_app/knowledge_base/居里夫人自传 (玛丽·居里) (Z-Library).pdf
+📄 检测到新文件: /Users/marshuo/round_table_chat_app/knowledge_base/我的思想与观念：爱因斯坦自选集（清华大学教授张卜天全新译作。一次与伟大灵魂的深度对话，一本书认识真实的爱因斯坦）(果麦经典) (阿尔伯特... (Z-Library).txt
+📄 检测到新文件: /Users/marshuo/round_table_chat_app/knowledge_base/爱因斯坦晚年文集 (爱因斯坦) (Z-Library).pdf
+✅ 文件处理完成: Lex Fridman 和马斯克访谈实录.md
+✅ 文件处理完成: Lex Fridman 和马斯克访谈实录.md
+MongoDB 连接成功: localhost
+✅ 文件处理完成: Lex Fridman 和马斯克访谈实录.md
+✅ 文件处理完成: Lex Fridman 和马斯克访谈实录.md
+✅ 文件处理完成: 我的思想与观念：爱因斯坦自选集（清华大学教授张卜天全新译作。一次与伟大灵魂的深度对话，一本书认识真实的爱因斯坦）(果麦经典) (阿尔伯特... (Z-Library).txt
+✅ 文件处理完成: 我的思想与观念：爱因斯坦自选集（清华大学教授张卜天全新译作。一次与伟大灵魂的深度对话，一本书认识真实的爱因斯坦）(果麦经典) (阿尔伯特... (Z-Library).txt
+✅ 文件处理完成: 居里夫人自传 (玛丽·居里) (Z-Library).pdf
+✅ 简化版 Embedding 服务初始化完成
+✅ 简化版 Embedding 服务初始化完成
+✅ Embedding 服务初始化完成
+✅ 文件处理完成: 居里夫人自传 (玛丽·居里) (Z-Library).pdf
+✅ 文件处理完成: 居里夫人自传 (玛丽·居里) (Z-Library).pdf
+✅ 文件处理完成: 居里夫人自传 (玛丽·居里) (Z-Library).pdf
+✅ 文件处理完成: 我的思想与观念：爱因斯坦自选集（清华大学教授张卜天全新译作。一次与伟大灵魂的深度对话，一本书认识真实的爱因斯坦）(果麦经典) (阿尔伯特... (Z-Library).txt
+✅ 文件处理完成: 我的思想与观念：爱因斯坦自选集（清华大学教授张卜天全新译作。一次与伟大灵魂的深度对话，一本书认识真实的爱因斯坦）(果麦经典) (阿尔伯特... (Z-Library).txt
+✅ 知识库加载完成，共 417 个文本块
+✅ 知识库加载完成，共 417 个文本块
+✅ 通义千问API连接成功
+用户连接: vuNSeGR0rxVsE-ytAAAB
+用户断开连接: vuNSeGR0rxVsE-ytAAAB
+用户连接: _-f_ocO8e_T-uKOAAAAD
+用户断开连接: _-f_ocO8e_T-uKOAAAAD
+用户连接: aRD6SfKF8vgMegNwAAAF
+用户断开连接: aRD6SfKF8vgMegNwAAAF
+用户连接: pqeT81o1QN3tfxXRAAAH
+用户断开连接: pqeT81o1QN3tfxXRAAAH
+用户连接: cit4FGajKnkDl_n-AAAJ
