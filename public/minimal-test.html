@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>最小化测试</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .test-card { 
+            background: #f0f0f0; 
+            border: 1px solid #ccc; 
+            padding: 15px; 
+            margin: 10px 0; 
+            cursor: pointer; 
+        }
+        .test-card:hover { background: #e0e0e0; }
+        .log { 
+            background: #f8f9fa; 
+            border: 1px solid #dee2e6; 
+            padding: 10px; 
+            margin: 10px 0; 
+            font-family: monospace; 
+            font-size: 12px; 
+        }
+    </style>
+</head>
+<body>
+    <h1>🧪 最小化测试页面</h1>
+    
+    <div class="log" id="log">
+        <div>页面加载中...</div>
+    </div>
+    
+    <div class="test-card" onclick="testClick('测试卡片1')">
+        <h3>测试卡片 1</h3>
+        <p>点击我测试基本功能</p>
+    </div>
+    
+    <div class="test-card" onclick="testClick('测试卡片2')">
+        <h3>测试卡片 2</h3>
+        <p>点击我测试基本功能</p>
+    </div>
+    
+    <button onclick="testAPI()">测试API</button>
+
+    <script>
+        // 简单的日志函数
+        function log(message) {
+            const logDiv = document.getElementById('log');
+            const timestamp = new Date().toLocaleTimeString();
+            logDiv.innerHTML += `<div>[${timestamp}] ${message}</div>`;
+            console.log(`[${timestamp}] ${message}`);
+        }
+
+        // 测试点击
+        function testClick(cardName) {
+            log(`点击了: ${cardName}`);
+        }
+
+        // 测试API
+        async function testAPI() {
+            log('开始测试API...');
+            try {
+                const response = await fetch('/api/dialogue/recommended-combinations');
+                const result = await response.json();
+                
+                if (result.success) {
+                    log(`API测试成功: ${result.data.length} 个组合`);
+                } else {
+                    log(`API测试失败: ${result.error}`);
+                }
+            } catch (error) {
+                log(`API测试错误: ${error.message}`);
+            }
+        }
+
+        // 页面加载完成
+        window.onload = function() {
+            log('页面加载完成');
+        };
+
+        // 错误处理
+        window.onerror = function(message, source, lineno, colno, error) {
+            log(`JavaScript错误: ${message} (行: ${lineno})`);
+            return true;
+        };
+    </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+

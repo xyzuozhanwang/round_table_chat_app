@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>对话功能测试</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .card { border: 1px solid #ccc; padding: 15px; margin: 10px 0; cursor: pointer; }
+        .card:hover { background: #f0f0f0; }
+        .success { color: green; }
+        .error { color: red; }
+        .info { color: blue; }
+    </style>
+</head>
+<body>
+    <h1>🧠 对话功能测试</h1>
+    
+    <h2>1. 测试推荐组合加载</h2>
+    <button onclick="testCombinations()">加载推荐组合</button>
+    <div id="combinationsResult"></div>
+    
+    <h2>2. 测试对话卡片同步</h2>
+    <button onclick="testCardsSync()">同步对话卡片</button>
+    <div id="cardsResult"></div>
+    
+    <h2>3. 测试对话初始化</h2>
+    <button onclick="testDialogueInit()">初始化对话</button>
+    <div id="initResult"></div>
+    
+    <script>
+        async function testCombinations() {
+            const resultDiv = document.getElementById('combinationsResult');
+            resultDiv.innerHTML = '<p class="info">正在加载...</p>';
+            
+            try {
+                const response = await fetch('/api/dialogue/recommended-combinations');
+                const result = await response.json();
+                
+                if (result.success) {
+                    resultDiv.innerHTML = `
+                        <p class="success">✅ 成功加载 ${result.data.length} 个组合</p>
+                        <div>${result.data.map(c => `<div class="card">${c.name}: ${c.description}</div>`).join('')}</div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<p class="error">❌ 加载失败: ${result.error}</p>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<p class="error">❌ 请求失败: ${error.message}</p>`;
+            }
+        }
+        
+        async function testCardsSync() {
+            const resultDiv = document.getElementById('cardsResult');
+            resultDiv.innerHTML = '<p class="info">正在同步...</p>';
+            
+            try {
+                const response = await fetch('/api/config/sync-dialogue-cards', { method: 'POST' });
+                const result = await response.json();
+                
+                if (result.success) {
+                    resultDiv.innerHTML = `
+                        <p class="success">✅ 同步成功: ${result.message}</p>
+                        <p>共 ${result.data.length} 个卡片</p>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<p class="error">❌ 同步失败: ${result.error}</p>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<p class="error">❌ 请求失败: ${error.message}</p>`;
+            }
+        }
+        
+        async function testDialogueInit() {
+            const resultDiv = document.getElementById('initResult');
+            resultDiv.innerHTML = '<p class="info">正在初始化对话...</p>';
+            
+            try {
+                const response = await fetch('/api/dialogue/initialize', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        characterIds: ['爱因斯坦', '玻尔'],
+                        topic: '量子力学的本质'
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    resultDiv.innerHTML = `
+                        <p class="success">✅ 对话初始化成功</p>
+                        <p>会话ID: ${result.data.sessionId}</p>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<p class="error">❌ 初始化失败: ${result.error}</p>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<p class="error">❌ 请求失败: ${error.message}</p>`;
+            }
+        }
+    </script>
+</body>
+</html>

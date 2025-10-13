@@ -370,14 +370,34 @@ router.post('/quick-start/:combinationId', async (req, res) => {
     }
     
     // 根据人物名称查找对应的ID
-    const characterIds = [];
-    for (const characterName of combination.characters) {
-      const character = await Character.findOne({ 
-        name: characterName,
-        isActive: true 
-      });
-      if (character) {
-        characterIds.push(character._id);
+    let characterIds = [];
+    
+    try {
+      // 尝试从数据库查询角色
+      for (const characterName of combination.characters) {
+        const character = await Character.findOne({ 
+          name: characterName,
+          isActive: true 
+        });
+        if (character) {
+          characterIds.push(character._id);
+        }
+      }
+    } catch (dbError) {
+      console.warn('数据库查询失败，使用硬编码角色ID:', dbError.message);
+      // 数据库不可用时使用硬编码的角色ID
+      const hardcodedIds = {
+        '爱因斯坦': 'einstein-001',
+        '玻尔': 'bohr-001', 
+        '达芬奇': 'davinci-001',
+        '居里夫人': 'curie-001',
+        '埃隆马斯克': 'musk-001'
+      };
+      
+      for (const characterName of combination.characters) {
+        if (hardcodedIds[characterName]) {
+          characterIds.push(hardcodedIds[characterName]);
+        }
       }
     }
     

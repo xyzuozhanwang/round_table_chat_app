@@ -1,0 +1,234 @@
+{
+  "apis": {
+    "qwen": {
+      "enabled": false,
+      "apiKey": "sk-94220d4351d14e39932ec683e9b31b72",
+      "baseUrl": "https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation",
+      "model": "qwen-max",
+      "timeout": 30000,
+      "maxTokens": 2000,
+      "temperature": 0.7
+    },
+    "webSearch": {
+      "enabled": true,
+      "provider": "bocha",
+      "apiKey": "sk-d805cfd25f834cc58fe8201f6a5a91cc",
+      "baseUrl": "https://api.bochaai.com/v1/web/search",
+      "timeout": 10000,
+      "maxResults": 10,
+      "language": "zh-CN"
+    },
+    "anthropic": {
+      "enabled": false,
+      "apiKey": "",
+      "baseUrl": "https://api.anthropic.com/v1/messages",
+      "model": "claude-3-sonnet",
+      "timeout": 30000,
+      "maxTokens": 2000,
+      "temperature": 0.7
+    },
+    "gemini": {
+      "enabled": false,
+      "apiKey": "",
+      "baseUrl": "https://generativelanguage.googleapis.com/v1beta/models",
+      "model": "gemini-pro",
+      "timeout": 30000,
+      "maxTokens": 2000,
+      "temperature": 0.7
+    },
+    "embedding": {
+      "enabled": true,
+      "provider": "local",
+      "model": "local-embedding",
+      "dimensions": 768,
+      "maxTokens": 512
+    },
+    "api": {
+      "enabled": true,
+      "provider": "bocha",
+      "apiKey": "sk-d805cfd25f834cc58fe8201f6a5a91cc",
+      "baseUrl": "https://api.bochaai.com/v1/web/search",
+      "timeout": 10000,
+      "maxResults": 10,
+      "language": "zh-CN"
+    },
+    "api-1": {
+      "enabled": true,
+      "apiKey": "abc",
+      "baseUrl": "https://example.com",
+      "model": "gpt-4",
+      "timeout": 12000,
+      "maxTokens": 2000,
+      "temperature": 0.7,
+      "provider": "custom",
+      "name": "测试后端API",
+      "type": "llm"
+    },
+    "api-2": {
+      "enabled": true,
+      "apiKey": "x",
+      "baseUrl": "https://x.example.com",
+      "model": "gpt-4",
+      "timeout": 8000,
+      "maxTokens": 2000,
+      "temperature": 0.7,
+      "provider": "custom",
+      "name": "前端测试API",
+      "type": "llm"
+    },
+    "kimi": {
+      "enabled": true,
+      "apiKey": "sk-CmpIZu2gL9NdAV0kEc7anNsnZwFn8OW2z0tIDDYnmbCRSvY1",
+      "baseUrl": "https://api.moonshot.cn/v1",
+      "model": "moonshot-v1-8k",
+      "timeout": "30000",
+      "maxTokens": 2000,
+      "temperature": 0.7,
+      "provider": "custom",
+      "name": "Kimi",
+      "type": "llm",
+      "description": ""
+    }
+  },
+  "prompts": {
+    "systemPrompt": {
+      "dialogue": "你是{characterName}，性格：{personality}，思维模式：{thinkingPattern}，专业领域：{expertise}，语言风格：{languageStyle}。请严格按照这个身份进行回复。",
+      "analysis": "请基于提供的内容进行深度分析，体现专业性和逻辑性。"
+    },
+    "userPrompt": {
+      "dialoguePrefix": "=== 对话语境信息 ===\n当前话题：{topic}\n对话轮次：第{turn}轮\n对话情绪：{mood}\n当前发言者：{speaker}",
+      "requirements": "=== 回复要求 ===\n请基于以上信息，用{speaker}的身份和风格，结合你的专业背景和思维模式，给出有见地的回复。",
+      "constraints": "回复必须简洁明了，整体不超过100字。"
+    }
+  },
+  "dialogueCards": {
+    "defaultCombinations": [
+      {
+        "id": "api-card-0",
+        "name": "物理学家辩论",
+        "description": "爱因斯坦与玻尔关于量子力学的经典辩论",
+        "characters": [
+          "爱因斯坦",
+          "玻尔"
+        ],
+        "topic": "量子力学的本质：决定论 vs 概率论",
+        "mode": "debate",
+        "enabled": true,
+        "source": "api"
+      },
+      {
+        "id": "api-card-1",
+        "name": "科学与艺术对话",
+        "description": "达芬奇与爱因斯坦探讨科学与艺术的关系",
+        "characters": [
+          "达芬奇",
+          "爱因斯坦"
+        ],
+        "topic": "科学与艺术：观察与直觉的统一",
+        "mode": "collaboration",
+        "enabled": true,
+        "source": "api"
+      },
+      {
+        "id": "api-card-2",
+        "name": "实验科学家讨论",
+        "description": "居里夫人与达芬奇分享实验精神",
+        "characters": [
+          "居里夫人",
+          "达芬奇"
+        ],
+        "topic": "实验观察：科学发现的基础",
+        "mode": "collaboration",
+        "enabled": true,
+        "source": "api"
+      },
+      {
+        "id": "api-card-3",
+        "name": "跨时代对话",
+        "description": "三位大师探讨人类认知的边界",
+        "characters": [
+          "爱因斯坦",
+          "达芬奇",
+          "居里夫人"
+        ],
+        "topic": "人类认知的边界与可能性",
+        "mode": "discussion",
+        "enabled": true,
+        "source": "api"
+      },
+      {
+        "id": "api-card-4",
+        "name": "未来科技对话",
+        "description": "马斯克与爱因斯坦探讨科技发展的未来",
+        "characters": [
+          "埃隆马斯克",
+          "爱因斯坦"
+        ],
+        "topic": "科技革命：从相对论到人工智能",
+        "mode": "collaboration",
+        "enabled": true,
+        "source": "api"
+      },
+      {
+        "id": "api-card-5",
+        "name": "创新思维碰撞",
+        "description": "马斯克与达芬奇分享创新理念",
+        "characters": [
+          "埃隆马斯克",
+          "达芬奇"
+        ],
+        "topic": "创新思维：从文艺复兴到太空时代",
+        "mode": "collaboration",
+        "enabled": true,
+        "source": "api"
+      },
+      {
+        "id": "api-card-6",
+        "name": "现代科技三人谈",
+        "description": "马斯克、爱因斯坦、达芬奇探讨人类文明发展",
+        "characters": [
+          "埃隆马斯克",
+          "爱因斯坦",
+          "达芬奇"
+        ],
+        "topic": "人类文明的未来：科技、艺术与哲学的统一",
+        "mode": "discussion",
+        "enabled": true,
+        "source": "api"
+      },
+      {
+        "id": "custom-test-001",
+        "name": "哲学家论辩",
+        "description": "爱因斯坦与居里夫人探讨科学哲学",
+        "characters": [
+          "爱因斯坦",
+          "居里夫人"
+        ],
+        "topic": "科学的本质是什么？",
+        "mode": "debate",
+        "enabled": true,
+        "source": "custom"
+      },
+      {
+        "name": "股市新说",
+        "description": "",
+        "characters": [
+          "达芬奇",
+          "爱因斯坦"
+        ],
+        "topic": "现在是牛市还是熊市",
+        "mode": "debate",
+        "enabled": true,
+        "id": "custom-1756210335396",
+        "source": "custom"
+      }
+    ]
+  },
+  "settings": {
+    "maxDialogueLength": 100,
+    "sessionTimeout": 3600000,
+    "enableWebSearch": true,
+    "enableLocalKnowledge": true,
+    "debugMode": false
+  }
+}

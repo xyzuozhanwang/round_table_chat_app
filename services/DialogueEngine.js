@@ -3,6 +3,7 @@ const KnowledgePoint = require('../models/KnowledgePoint');
 const WebSearchService = require('./WebSearchService');
 const LocalKnowledgeRAGService = require('./LocalKnowledgeRAGService');
 const EnhancedKnowledgeRAGService = require('./EnhancedKnowledgeRAGService');
+const ConfigService = require('./ConfigService');
 const axios = require('axios');
 
 class DialogueEngine {
@@ -10,49 +11,152 @@ class DialogueEngine {
   constructor() {
     this.conversationContext = new Map(); // 存储对话上下文
     this.characterProfiles = new Map(); // 缓存人物画像
-    this.apiKey = process.env.QWEN_API_KEY || 'sk-94220d4351d14e39932ec683e9b31b72'; // 通义千问API Key
+    this.apiKey = process.env.QWEN_API_KEY || 'sk-94220d4351d14e39932ec683e9b31b72'; // 默认API Key
     this.apiEnabled = false; // API是否可用
+    this.currentModel = null; // 当前使用的AI模型配置
     this.webSearchService = new WebSearchService(); // 网络搜索服务
     this.localKnowledgeService = LocalKnowledgeRAGService; // 本地知识库RAG服务
     this.enhancedKnowledgeService = EnhancedKnowledgeRAGService; // 增强版知识库RAG服务
+    this.config = null; // 配置缓存
     
-    // 检查API状态
-    this.checkAPIStatus();
+    // 加载配置并检查API状态
+    this.loadConfig();
+  }
+
+  // 加载配置
+  async loadConfig() {
+    try {
+      this.config = await ConfigService.loadConfig();
+      
+      // 选择启用的AI模型
+      this.selectEnabledModel();
+      
+      // 检查API状态
+      this.checkAPIStatus();
+    } catch (error) {
+      console.warn('加载配置失败，使用默认配置:', error.message);
+      this.checkAPIStatus();
+    }
+  }
+
+  // 选择启用的AI模型
+  selectEnabledModel() {
+    if (!this.config?.apis) {
+      console.warn('配置中未找到APIs配置');
+      return;
+    }
+
+    // 按优先级选择启用的模型
+    const modelPriority = ['kimi', 'qwen', 'anthropic', 'gemini'];
+    
+    for (const modelName of modelPriority) {
+      const modelConfig = this.config.apis[modelName];
+      if (modelConfig && modelConfig.enabled) {
+        this.currentModel = {
+          name: modelName,
+          config: modelConfig
+        };
+        this.apiKey = modelConfig.apiKey;
+        console.log(`✅ 选择AI模型: ${modelName} (${modelConfig.name || modelName})`);
+        return;
+      }
+    }
+    
+    console.warn('⚠️ 未找到启用的AI模型，将使用备用模板');
+    this.currentModel = null;
+  }
+
+  // 获取配置项
+  getConfig(path, defaultValue = null) {
+    if (!this.config) return defaultValue;
+    
+    const keys = path.split('.');
+    let value = this.config;
+    
+    for (const key of keys) {
+      if (value && typeof value === 'object' && key in value) {
+        value = value[key];
+      } else {
+        return defaultValue;
+      }
+    }
+    
+    return value;
   }
 
   // 检查API状态
   async checkAPIStatus() {
+    if (!this.currentModel) {
+      this.apiEnabled = false;
+      console.log('❌ 未配置AI模型，将使用备用模板');
+      return;
+    }
+
     try {
-      const response = await axios.post(
-        'https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation',
-        {
-          model: 'qwen-max',
-          input: {
+      const { name, config } = this.currentModel;
+      
+      if (name === 'kimi') {
+        // 检查Kimi API状态
+        const response = await axios.post(
+          `${config.baseUrl}/chat/completions`,
+          {
+            model: config.model,
             messages: [
               {
                 role: 'user',
                 content: '测试'
+              }
+            ],
+            max_tokens: 10
+          },
+          {
+            headers: {
+              'Authorization': `Bearer ${config.apiKey}`,
+              'Content-Type': 'application/json'
+            },
+            timeout: config.timeout || 10000
+          }
+        );
+        
+        this.apiEnabled = true;
+        console.log(`✅ ${config.name || name} API连接成功`);
+      } else if (name === 'qwen') {
+        // 检查通义千问API状态
+        const response = await axios.post(
+          config.baseUrl,
+          {
+            model: config.model,
+            input: {
+              messages: [
+                {
+                  role: 'user',
+                  content: '测试'
               }
             ]
           }
         },
         {
           headers: {
-            'Authorization': `Bearer ${this.apiKey}`,
+            'Authorization': `Bearer ${config.apiKey}`,
             'Content-Type': 'application/json'
           },
-          timeout: 10000
+          timeout: config.timeout || 10000
         }
       );
       
       this.apiEnabled = true;
-      console.log('✅ 通义千问API连接成功');
-    } catch (error) {
-      this.apiEnabled = false;
-      console.log('❌ 通义千问API连接失败，将使用备用模板');
-      console.error('API错误详情:', error.response?.data || error.message);
+      console.log(`✅ ${config.name || name} API连接成功`);
+    } else {
+      // 其他模型的状态检查
+      this.apiEnabled = true;
+      console.log(`✅ ${config.name || name} 模型已启用`);
     }
+  } catch (error) {
+    this.apiEnabled = false;
+    console.log(`❌ ${this.currentModel.config.name || this.currentModel.name} API连接失败，将使用备用模板`);
+    console.error('API错误详情:', error.response?.data || error.message);
   }
+}
 
   // 使用大模型检测点名对象
   async detectNamedSpeaker(userInput, characters) {
@@ -81,29 +185,69 @@ class DialogueEngine {
 
 回答：`;
 
-      const response = await axios.post(
-        'https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation',
-        {
-          model: 'qwen-max',
-          input: {
+      // 根据当前模型调用相应的API
+      let response;
+      
+      if (this.currentModel?.name === 'kimi') {
+        response = await axios.post(
+          `${this.currentModel.config.baseUrl}/chat/completions`,
+          {
+            model: this.currentModel.config.model,
             messages: [
               {
                 role: 'user',
                 content: prompt
               }
-            ]
-          }
-        },
-        {
-          headers: {
-            'Authorization': `Bearer ${this.apiKey}`,
-            'Content-Type': 'application/json'
+            ],
+            max_tokens: 50
           },
-          timeout: 15000
-        }
-      );
+          {
+            headers: {
+              'Authorization': `Bearer ${this.currentModel.config.apiKey}`,
+              'Content-Type': 'application/json'
+            },
+            timeout: this.currentModel.config.timeout || 15000
+          }
+        );
+      } else if (this.currentModel?.name === 'qwen') {
+        response = await axios.post(
+          this.currentModel.config.baseUrl,
+          {
+            model: this.currentModel.config.model,
+            input: {
+              messages: [
+                {
+                  role: 'user',
+                  content: prompt
+                }
+              ]
+            }
+          },
+          {
+            headers: {
+              'Authorization': `Bearer ${this.currentModel.config.apiKey}`,
+              'Content-Type': 'application/json'
+            },
+            timeout: this.currentModel.config.timeout || 15000
+          }
+        );
+      } else {
+        throw new Error('未配置支持的AI模型');
+      }
 
-      const result = response.data.output.text.trim();
+      // 根据模型类型解析响应
+      let result;
+      
+      if (this.currentModel?.name === 'kimi') {
+        result = response.data.choices?.[0]?.message?.content?.trim();
+      } else if (this.currentModel?.name === 'qwen') {
+        result = response.data.output?.text?.trim();
+      } else {
+        result = response.data.choices?.[0]?.message?.content?.trim() || 
+                response.data.output?.text?.trim() || 
+                response.data.text?.trim();
+      }
+      
       console.log('【DEBUG】大模型点名检测结果:', result);
 
       if (result === '无' || result === 'none' || result === 'None') {
@@ -150,10 +294,103 @@ class DialogueEngine {
   // 初始化对话会话
   async initializeConversation(characterIds, topic = null) {
     try {
-      const characters = await Character.find({ 
-        _id: { $in: characterIds },
-        isActive: true 
-      }).populate('knowledgePoints');
+      let characters = [];
+      
+      // 使用新的getCharacterById方法查询角色
+      for (const characterId of characterIds) {
+        try {
+          const character = await this.getCharacterById(characterId);
+          if (character) {
+            characters.push(character);
+          } else {
+            console.warn(`角色未找到: ${characterId}`);
+          }
+        } catch (error) {
+          console.error(`查询角色失败: ${characterId}`, error.message);
+        }
+      }
+      
+      // 如果没有找到任何角色，尝试使用硬编码数据
+      if (characters.length === 0) {
+        console.warn('未找到数据库角色，使用硬编码角色数据');
+        // 数据库不可用时使用硬编码的角色数据
+        const hardcodedCharacters = {
+          'einstein-001': {
+            _id: 'einstein-001',
+            name: '爱因斯坦',
+            personality: '理性、好奇、创新',
+            thinkingPatterns: [{ name: '直觉演绎法', description: '从直觉出发，通过逻辑演绎得出结论' }],
+            expertise: ['物理学', '相对论', '量子力学'],
+            languageStyle: '严谨、深刻、富有哲理',
+            debateStyle: '逻辑严密、善于质疑',
+            knowledgePoints: []
+          },
+          'bohr-001': {
+            _id: 'bohr-001',
+            name: '玻尔',
+            personality: '谨慎、平衡、包容',
+            thinkingPatterns: [{ name: '互补原理', description: '对立概念可以互补存在' }],
+            expertise: ['量子力学', '原子结构', '互补原理'],
+            languageStyle: '平衡、包容、富有智慧',
+            debateStyle: '温和但坚定、善于调和',
+            knowledgePoints: []
+          },
+          'davinci-001': {
+            _id: 'davinci-001',
+            name: '达芬奇',
+            personality: '多才多艺、观察敏锐、创新',
+            thinkingPatterns: [{ name: '观察归纳法', description: '通过细致观察归纳规律' }],
+            expertise: ['艺术', '科学', '工程', '解剖学'],
+            languageStyle: '生动、形象、富有想象力',
+            debateStyle: '直观、创新、善于类比',
+            knowledgePoints: []
+          },
+          'curie-001': {
+            _id: 'curie-001',
+            name: '居里夫人',
+            personality: '坚韧、专注、严谨',
+            thinkingPatterns: [{ name: '实证归纳法', description: '通过实验验证归纳理论' }],
+            expertise: ['放射性', '化学', '物理学'],
+            languageStyle: '严谨、客观、富有说服力',
+            debateStyle: '事实导向、逻辑清晰',
+            knowledgePoints: []
+          },
+          'musk-001': {
+            _id: 'musk-001',
+            name: '埃隆马斯克',
+            personality: '大胆、创新、务实',
+            thinkingPatterns: [{ name: '第一性原理', description: '从最基本原理重新思考问题' }],
+            expertise: ['电动汽车', '太空技术', '人工智能'],
+            languageStyle: '直接、创新、富有远见',
+            debateStyle: '大胆假设、快速验证',
+            knowledgePoints: []
+          }
+        };
+        
+        // 创建中文名称到角色的映射
+        const nameToCharacter = {};
+        Object.values(hardcodedCharacters).forEach(char => {
+          nameToCharacter[char.name] = char;
+        });
+        
+        // 根据中文名称或ID查找角色
+        characters = characterIds.map(id => {
+          // 先尝试中文名称匹配
+          if (nameToCharacter[id]) {
+            return nameToCharacter[id];
+          }
+          // 再尝试ID匹配
+          if (hardcodedCharacters[id]) {
+            return hardcodedCharacters[id];
+          }
+          console.warn(`未找到角色: ${id}`);
+          return null;
+        }).filter(Boolean);
+      }
+      
+      if (characters.length === 0) {
+        throw new Error('未找到有效的角色信息');
+      }
       
       const sessionId = this.generateSessionId();
       const context = {
@@ -457,20 +694,68 @@ ${searchInfo}
       }
 
       // 记录完整的userPrompt到日志
-      console.log('===== 通义千问API调用的完整userPrompt开始 =====');
+      const modelName = this.currentModel?.name || 'unknown';
+      const modelConfig = this.currentModel?.config;
+      console.log(`===== ${modelConfig?.name || modelName} API调用的完整userPrompt开始 =====`);
       console.log(userPrompt);
-      console.log('===== 通义千问API调用的完整userPrompt结束 =====');
+      console.log(`===== ${modelConfig?.name || modelName} API调用的完整userPrompt结束 =====`);
       
       // 记录完整的systemPrompt到日志
-      console.log('===== 通义千问API调用的完整systemPrompt开始 =====');
+      console.log(`===== ${modelConfig?.name || modelName} API调用的完整systemPrompt开始 =====`);
       console.log(systemPrompt);
-      console.log('===== 通义千问API调用的完整systemPrompt结束 =====');
+      console.log(`===== ${modelConfig?.name || modelName} API调用的完整systemPrompt结束 =====`);
       
-      // 调用通义千问API
-      const response = await axios.post(
-        'https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation',
-        {
-          model: 'qwen-turbo',
+      // 调用前输出模型参数与提示词信息
+      console.log(`===== ${modelConfig?.name || modelName} API调用参数开始 =====`);
+      const aiParams = {
+        model: modelConfig?.model || 'default',
+        parameters: {
+          max_tokens: modelConfig?.maxTokens || 800,
+          temperature: modelConfig?.temperature || 0.7,
+          top_p: 0.8
+        }
+      };
+      console.log('【DEBUG】AI 模型调用参数:', JSON.stringify(aiParams, null, 2));
+      console.log('【DEBUG】用户 Prompt 长度:', (userPrompt || '').length, '字符');
+      console.log('【DEBUG】系统 Prompt 长度:', (systemPrompt || '').length, '字符');
+      console.log(`===== ${modelConfig?.name || modelName} API调用参数结束 =====`);
+
+      // 根据模型类型构建请求体和调用API
+      let response;
+      
+      if (modelName === 'kimi') {
+        // 调用Kimi API
+        const requestBody = {
+          model: modelConfig.model,
+          messages: [
+            {
+              role: 'system',
+              content: systemPrompt
+            },
+            {
+              role: 'user',
+              content: userPrompt
+            }
+          ],
+          max_tokens: aiParams.parameters.max_tokens,
+          temperature: aiParams.parameters.temperature
+        };
+
+        response = await axios.post(
+          `${modelConfig.baseUrl}/chat/completions`,
+          requestBody,
+          {
+            headers: {
+              'Authorization': `Bearer ${modelConfig.apiKey}`,
+              'Content-Type': 'application/json'
+            },
+            timeout: modelConfig.timeout || 45000
+          }
+        );
+      } else if (modelName === 'qwen') {
+        // 调用通义千问API
+        const requestBody = {
+          model: modelConfig.model,
           input: {
             messages: [
               {
@@ -484,24 +769,62 @@ ${searchInfo}
             ]
           },
           parameters: {
-            max_tokens: 800, // 增加token限制以容纳网络信息
-            temperature: 0.7,
-            top_p: 0.8
+            max_tokens: aiParams.parameters.max_tokens,
+            temperature: aiParams.parameters.temperature,
+            top_p: aiParams.parameters.top_p
           }
-        },
-        {
-          headers: {
-            'Authorization': `Bearer ${this.apiKey}`,
-            'Content-Type': 'application/json'
-          },
-          timeout: 45000 // 增加超时时间以支持网络搜索
+        };
+
+        response = await axios.post(
+          modelConfig.baseUrl,
+          requestBody,
+          {
+            headers: {
+              'Authorization': `Bearer ${modelConfig.apiKey}`,
+              'Content-Type': 'application/json'
+            },
+            timeout: modelConfig.timeout || 45000
+          }
+        );
+      } else {
+        throw new Error(`不支持的模型类型: ${modelName}`);
+      }
+
+      console.log(`${modelConfig?.name || modelName} API调用成功，响应数据:`, JSON.stringify(response.data, null, 2));
+      // 输出使用统计（如有）
+      if (response.data && response.data.usage) {
+        try {
+          const usage = response.data.usage;
+          const inputTokens = usage.input_tokens || usage.prompt_tokens || 0;
+          const outputTokens = usage.output_tokens || usage.completion_tokens || 0;
+          const totalTokens = usage.total_tokens || inputTokens + outputTokens;
+          console.log('【DEBUG】Token 使用统计:');
+          console.log('  - 输入 Tokens:', inputTokens);
+          console.log('  - 输出 Tokens:', outputTokens);
+          console.log('  - 总计 Tokens:', totalTokens);
+          if (response.data.request_id) {
+            console.log('  - 请求 ID:', response.data.request_id);
+          }
+        } catch (e) {
+          console.log('【DEBUG】Token 使用统计解析失败:', e.message);
         }
-      );
+      }
 
-      console.log('通义千问API调用成功，响应数据:', JSON.stringify(response.data, null, 2));
-
-      // 解析返回内容
-      let content = response.data.output.text.trim();
+      // 根据模型类型解析返回内容
+      let content;
+      
+      if (modelName === 'kimi') {
+        // Kimi API响应格式
+        content = response.data.choices?.[0]?.message?.content?.trim();
+      } else if (modelName === 'qwen') {
+        // 通义千问API响应格式
+        content = response.data.output?.text?.trim();
+      } else {
+        // 默认响应格式
+        content = response.data.choices?.[0]?.message?.content?.trim() || 
+                 response.data.output?.text?.trim() || 
+                 response.data.text?.trim();
+      }
       
       // 如果内容为空或出错，使用备用模板
       if (!content || content.length < 10) {
@@ -517,7 +840,8 @@ ${searchInfo}
       }
 
       // 标注知识来源
-      let knowledgeSource = `基于${speaker.name}的学术观点和通义千问推理`;
+      const currentModelName = this.currentModel?.config?.name || this.currentModel?.name || 'AI模型';
+      let knowledgeSource = `基于${speaker.name}的学术观点和${currentModelName}推理`;
       if (enhancedKnowledgeResults && enhancedKnowledgeResults.length > 0) {
         knowledgeSource += `，并结合语义知识库信息（${enhancedKnowledgeResults.length}条高相关性结果）`;
       }
@@ -530,12 +854,13 @@ ${searchInfo}
 
       return {
         content,
-        thinkingProcess: `由通义千问大模型生成，基于${speaker.name}的${speaker.thinkingPatterns[0]?.name || '思维模式'}`,
+        thinkingProcess: `由${currentModelName}大模型生成，基于${speaker.name}的${speaker.thinkingPatterns[0]?.name || '思维模式'}`,
         knowledgeSource
       };
 
     } catch (error) {
-      console.error('通义千问API调用失败:', error.message);
+      const currentModelName = this.currentModel?.config?.name || this.currentModel?.name || 'AI模型';
+      console.error(`${currentModelName} API调用失败:`, error.message);
       if (error.response) {
         console.error('API响应错误:', error.response.status, error.response.data);
       }
@@ -1098,6 +1423,118 @@ ${searchInfo}
     });
     
     return keywords;
+  }
+
+  // 根据ID获取角色信息
+  async getCharacterById(characterId) {
+    // 尝试从缓存获取
+    if (this.characterProfiles.has(characterId)) {
+      return this.characterProfiles.get(characterId);
+    }
+    
+    try {
+      // 尝试将characterId转换为ObjectId
+      let query;
+      try {
+        query = { _id: characterId };
+      } catch (e) {
+        // 如果转换失败，使用name字段查询
+        console.log(`ID转换失败，使用名称查询: ${characterId}`);
+        query = { name: characterId };
+      }
+      
+      const character = await Character.findOne(query);
+      
+      if (character) {
+        // 缓存角色信息
+        this.characterProfiles.set(characterId, character);
+        return character;
+      } else {
+        console.warn(`角色未找到: ${characterId}`);
+        return null;
+      }
+    } catch (error) {
+      console.error(`数据库查询角色失败: ${characterId}`, error.message);
+      // 使用硬编码数据作为备用
+      const fallbackData = this.getFallbackCharacterData(characterId);
+      if (fallbackData) {
+        this.characterProfiles.set(characterId, fallbackData);
+      }
+      return fallbackData;
+    }
+  }
+
+  // 获取备用角色数据
+  getFallbackCharacterData(characterId) {
+    const hardcodedCharacters = {
+      'einstein-001': {
+        _id: 'einstein-001',
+        name: '爱因斯坦',
+        personality: '理性、好奇、创新',
+        thinkingPatterns: [{ name: '直觉演绎法', description: '从直觉出发，通过逻辑演绎得出结论' }],
+        expertise: ['物理学', '相对论', '量子力学'],
+        languageStyle: '严谨、深刻、富有哲理',
+        debateStyle: '逻辑严密、善于质疑',
+        knowledgePoints: []
+      },
+      'bohr-001': {
+        _id: 'bohr-001',
+        name: '玻尔',
+        personality: '谨慎、平衡、包容',
+        thinkingPatterns: [{ name: '互补原理', description: '对立概念可以互补存在' }],
+        expertise: ['量子力学', '原子结构', '互补原理'],
+        languageStyle: '平衡、包容、富有智慧',
+        debateStyle: '温和但坚定、善于调和',
+        knowledgePoints: []
+      },
+      'davinci-001': {
+        _id: 'davinci-001',
+        name: '达芬奇',
+        personality: '多才多艺、观察敏锐、创新',
+        thinkingPatterns: [{ name: '观察归纳法', description: '通过细致观察归纳规律' }],
+        expertise: ['艺术', '科学', '工程', '解剖学'],
+        languageStyle: '生动、形象、富有想象力',
+        debateStyle: '直观、创新、善于类比',
+        knowledgePoints: []
+      },
+      'curie-001': {
+        _id: 'curie-001',
+        name: '居里夫人',
+        personality: '坚韧、专注、严谨',
+        thinkingPatterns: [{ name: '实证归纳法', description: '通过实验验证归纳理论' }],
+        expertise: ['放射性', '化学', '物理学'],
+        languageStyle: '严谨、客观、富有说服力',
+        debateStyle: '事实导向、逻辑清晰',
+        knowledgePoints: []
+      },
+      'musk-001': {
+        _id: 'musk-001',
+        name: '埃隆马斯克',
+        personality: '大胆、创新、务实',
+        thinkingPatterns: [{ name: '第一性原理', description: '从最基本原理重新思考问题' }],
+        expertise: ['电动汽车', '太空技术', '人工智能'],
+        languageStyle: '直接、创新、富有远见',
+        debateStyle: '大胆假设、快速验证',
+        knowledgePoints: []
+      }
+    };
+
+    // 创建中文名称到角色的映射
+    const nameToCharacter = {};
+    Object.values(hardcodedCharacters).forEach(char => {
+      nameToCharacter[char.name] = char;
+    });
+
+    // 先尝试中文名称匹配
+    if (nameToCharacter[characterId]) {
+      return nameToCharacter[characterId];
+    }
+    // 再尝试ID匹配
+    if (hardcodedCharacters[characterId]) {
+      return hardcodedCharacters[characterId];
+    }
+
+    return null;
   }
 }
 

@@ -3,69 +3,264 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>圆桌聊天</title>
+  <title>圆桌聊天 - 主页面</title>
   <style>
+    * { box-sizing: border-box; }
     body {
+      margin: 0;
       font-family: Arial, sans-serif;
-      margin: 0;
-      padding: 0;
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
+      background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+      color: #333;
     }
-    #messages {
-      list-style-type: none;
-      margin: 0;
-      padding: 0;
-      flex: 1;
-      overflow-y: auto;
-    }
-    #messages li {
-      padding: 5px 10px;
-    }
-    #messages li:nth-child(odd) {
-      background: #eee;
-    }
-    form {
-      display: flex;
-      padding: 2px;
-    }
-    input {
-      flex: 1;
-      padding: 10px;
-      margin: 5px;
-    }
-    button {
-      padding: 10px;
-      margin: 5px;
-    }
+    .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    .header { text-align: center; color: #fff; margin-bottom: 24px; }
+    .header h1 { margin: 0 0 8px; }
+    .grid { display: grid; grid-template-columns: 360px 1fr; gap: 20px; align-items: start; }
+
+    .card { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 6px 18px rgba(0,0,0,0.1); }
+    .card h2 { margin: 0 0 12px; color: #1e3c72; font-size: 18px; border-bottom: 3px solid #ffd700; padding-bottom: 8px; }
+
+    .combination-list { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    .combination-item { background: linear-gradient(145deg, #f8f9fa, #e9ecef); border-left: 5px solid #ffd700; border-radius: 10px; padding: 12px; cursor: pointer; transition: transform .2s, box-shadow .2s; }
+    .combination-item:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0,0,0,.1); }
+    .combo-name { color: #1e3c72; font-weight: 600; margin-bottom: 6px; }
+    .combo-desc { color: #666; font-size: 13px; margin-bottom: 6px; }
+    .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tag { background: #e3f2fd; color: #1976d2; border-radius: 12px; padding: 2px 8px; font-size: 12px; }
+    .topic { background: #fff3e0; color: #f57c00; border-radius: 8px; padding: 2px 8px; font-size: 12px; font-style: italic; display: inline-block; margin-top: 6px; }
+
+    .session-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .session-id { background: #2d3748; color: #fff; padding: 4px 8px; border-radius: 6px; font-family: monospace; font-size: 12px; }
+    .btns { display: flex; gap: 8px; }
+    .btn { border: 0; border-radius: 6px; padding: 8px 12px; cursor: pointer; color: #fff; font-size: 14px; }
+    .btn.primary { background: #1e3c72; }
+    .btn.secondary { background: #6c757d; }
+    .btn.danger { background: #dc3545; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .messages { background: #fff; border: 1px solid #e9ecef; border-radius: 8px; padding: 12px; height: 360px; overflow-y: auto; }
+    .message { margin-bottom: 12px; padding: 10px; border-radius: 8px; }
+    .message.user { background: #f3e5f5; border-left: 4px solid #7b1fa2; }
+    .message.speaker { background: #e3f2fd; border-left: 4px solid #1976d2; }
+    .message-header { display: flex; justify-content: space-between; margin-bottom: 6px; font-weight: 600; }
+    .message-time { color: #666; font-weight: 400; font-size: 12px; }
+    .message-content { line-height: 1.55; }
+
+    .input-row { display: flex; gap: 8px; margin-top: 12px; }
+    .input-row input { flex: 1; padding: 10px; border: 2px solid #e9ecef; border-radius: 8px; }
+    .hint { color: #666; font-size: 13px; margin-top: 8px; }
+    .status { margin: 8px 0 0; color: #555; font-size: 13px; }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
-  <ul id="messages"></ul>
-  <form id="form" action="">
-    <input id="input" autocomplete="off" /><button>发送</button>
-  </form>
-  <script src="/socket.io/socket.io.js"></script>
+  <div class="container">
+    <div class="header">
+      <h1>🧠 圆桌大佬 · 对话引擎</h1>
+      <div>选择组合 → 初始化会话 → 发送问题 → 查看历史</div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>🎯 推荐对话组合</h2>
+        <div id="combinationList" class="combination-list">
+          <div>正在加载推荐组合...</div>
+        </div>
+        <div class="hint">提示：点击任意组合即可开始一场对话。</div>
+      </div>
+
+      <div class="card">
+        <h2>💬 对话区</h2>
+        <div class="session-header">
+          <div>
+            <span>会话：</span>
+            <span id="sessionId" class="session-id">未创建</span>
+          </div>
+          <div class="btns">
+            <button class="btn primary" id="btnGenerate" disabled>生成回应</button>
+            <button class="btn secondary" id="btnHistory" disabled>查看历史</button>
+            <button class="btn danger" id="btnEnd" disabled>结束会话</button>
+          </div>
+        </div>
+
+        <div id="messages" class="messages">
+          <div class="hint">👆 先从左侧选择一个对话组合开始体验。</div>
+        </div>
+
+        <div class="input-row">
+          <input id="userInput" placeholder="输入您的问题或评论（可选，可点名某位人物）">
+          <button id="btnSend" class="btn primary" disabled>发送</button>
+        </div>
+        <div id="status" class="status"></div>
+      </div>
+    </div>
+  </div>
+
   <script>
-    const socket = io();
-    const form = document.getElementById('form');
-    const input = document.getElementById('input');
+    let allCombinations = [];
+    let currentSessionId = null;
 
-    form.addEventListener('submit', function(e) {
-      e.preventDefault();
-      if (input.value) {
-        socket.emit('chat message', input.value);
-        input.value = '';
+    const el = (id) => document.getElementById(id);
+
+    function setStatus(text) { el('status').textContent = text || ''; }
+    function setSession(id) { el('sessionId').textContent = id || '未创建'; }
+
+    function setControlsEnabled(enabled) {
+      el('btnGenerate').disabled = !enabled;
+      el('btnHistory').disabled = !enabled;
+      el('btnEnd').disabled = !enabled;
+      el('btnSend').disabled = !enabled;
+    }
+
+    function addMessage({ role, name, content, time }) {
+      const wrap = document.createElement('div');
+      wrap.className = `message ${role === 'user' ? 'user' : 'speaker'}`;
+      wrap.innerHTML = `
+        <div class="message-header">
+          <span>${role === 'user' ? '用户' : name || '发言者'}</span>
+          <span class="message-time">${time || new Date().toLocaleTimeString()}</span>
+        </div>
+        <div class="message-content">${content}</div>
+      `;
+      el('messages').appendChild(wrap);
+      el('messages').scrollTop = el('messages').scrollHeight;
+    }
+
+    function setMessages(html) {
+      el('messages').innerHTML = html;
+    }
+
+    async function loadCombinations() {
+      try {
+        const res = await fetch('/api/dialogue/recommended-combinations');
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || '加载失败');
+        allCombinations = data.data || [];
+        renderCombinations();
+      } catch (e) {
+        el('combinationList').innerHTML = `<div class="hint">加载失败：${e.message}</div>`;
       }
-    });
+    }
 
-    socket.on('chat message', function(msg) {
-      const item = document.createElement('li');
-      item.textContent = msg;
-      messages.appendChild(item);
-      window.scrollTo(0, document.body.scrollHeight);
-    });
+    function renderCombinations() {
+      if (!allCombinations.length) {
+        el('combinationList').innerHTML = '<div class="hint">暂无推荐组合</div>';
+        return;
+      }
+      el('combinationList').innerHTML = allCombinations.map((c, i) => {
+        const iconMap = { '物理学家辩论': '⚡', '科学与艺术对话': '🎨', '实验科学家讨论': '🔬', '跨时代对话': '🌟', '未来科技对话': '🚀', '创新思维碰撞': '💡', '现代科技三人谈': '🌍' };
+        const icon = iconMap[c.name] || '💬';
+        return `
+          <div class="combination-item" data-index="${i}">
+            <div class="combo-name">${icon} ${c.name}</div>
+            <div class="combo-desc">${c.description}</div>
+            <div class="tags">${(c.characters||[]).map(n=>`<span class="tag">${n}</span>`).join('')}</div>
+            <div class="topic">话题：${c.topic}</div>
+          </div>
+        `;
+      }).join('');
+      el('combinationList').querySelectorAll('.combination-item').forEach(item => {
+        item.addEventListener('click', () => selectCombination(+item.dataset.index));
+      });
+    }
+
+    async function selectCombination(index) {
+      const combo = allCombinations[index];
+      if (!combo) return;
+      setStatus('正在初始化会话...');
+      setControlsEnabled(false);
+      setMessages('<div class="hint">正在创建对话会话...</div>');
+      try {
+        const res = await fetch('/api/dialogue/initialize', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ characterIds: combo.characters, topic: combo.topic })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
+        currentSessionId = data.data.sessionId;
+        setSession(currentSessionId);
+        setControlsEnabled(true);
+        addMessage({ role: 'speaker', name: '系统', content: `会话已创建：${combo.characters.join('、')} | 话题：${combo.topic}` });
+        await generateResponse();
+        setStatus('');
+      } catch (e) {
+        setStatus('初始化失败：' + e.message);
+        setMessages('<div class="hint">请重新选择组合或稍后再试</div>');
+      }
+    }
+
+    async function generateResponse() {
+      if (!currentSessionId) return;
+      setStatus('正在生成回应...');
+      try {
+        const res = await fetch('/api/dialogue/generate-response', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: currentSessionId })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
+        await getHistory();
+        setStatus('');
+      } catch (e) { setStatus('生成失败：' + e.message); }
+    }
+
+    async function sendUser() {
+      if (!currentSessionId) return;
+      const text = el('userInput').value.trim();
+      if (!text) return;
+      el('userInput').value = '';
+      addMessage({ role: 'user', content: text });
+      try {
+        const res = await fetch('/api/dialogue/generate-response', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: currentSessionId, userInput: text })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
+        await getHistory();
+      } catch (e) { setStatus('发送失败：' + e.message); }
+    }
+
+    async function getHistory() {
+      if (!currentSessionId) return;
+      try {
+        const res = await fetch(`/api/dialogue/history/${currentSessionId}`);
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
+        const history = data.data.history;
+        if (!history.length) { setMessages('<div class="hint">暂无对话记录</div>'); return; }
+        el('messages').innerHTML = history.map(h => `
+          <div class="message ${h.type === 'user' ? 'user' : 'speaker'}">
+            <div class="message-header">
+              <span>${h.type === 'user' ? '用户' : h.speaker}</span>
+              <span class="message-time">${new Date(h.timestamp).toLocaleTimeString()}</span>
+            </div>
+            <div class="message-content">${h.content}</div>
+          </div>`).join('');
+        el('messages').scrollTop = el('messages').scrollHeight;
+      } catch (e) { setStatus('获取历史失败：' + e.message); }
+    }
+
+    async function endSession() {
+      if (!currentSessionId) return;
+      try {
+        await fetch(`/api/dialogue/session/${currentSessionId}`, { method: 'DELETE' });
+      } catch (e) {}
+      addMessage({ role: 'speaker', name: '系统', content: '会话已结束' });
+      currentSessionId = null;
+      setSession('未创建');
+      setControlsEnabled(false);
+    }
+
+    // 绑定事件
+    el('btnGenerate').addEventListener('click', generateResponse);
+    el('btnHistory').addEventListener('click', getHistory);
+    el('btnEnd').addEventListener('click', endSession);
+    el('btnSend').addEventListener('click', sendUser);
+    el('userInput').addEventListener('keypress', (e) => { if (e.key === 'Enter') sendUser(); });
+
+    // 启动
+    loadCombinations();
   </script>
 </body>
 </html>

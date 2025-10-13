@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>对话卡片点击测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .combination-card {
+            background: #f0f0f0;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 10px 0;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .combination-card:hover {
+            background: #e0e0e0;
+        }
+        .combination-card:active {
+            background: #d0d0d0;
+        }
+        .debug-info {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 10px;
+            margin: 10px 0;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .error {
+            color: red;
+        }
+        .success {
+            color: green;
+        }
+    </style>
+</head>
+<body>
+    <h1>对话卡片点击测试</h1>
+    
+    <div class="debug-info">
+        <strong>调试信息：</strong>
+        <div id="debugLog"></div>
+    </div>
+    
+    <h2>测试卡片</h2>
+    <div id="testCards">
+        <div class="combination-card" onclick="testClick('物理学家辩论', ['爱因斯坦', '玻尔'], '量子力学的本质')">
+            <h3>⚡ 物理学家辩论</h3>
+            <p>爱因斯坦与玻尔关于量子力学的经典辩论</p>
+            <div>参与者：爱因斯坦、玻尔</div>
+            <div>话题：量子力学的本质</div>
+        </div>
+        
+        <div class="combination-card" onclick="testClick('科学与艺术对话', ['达芬奇', '爱因斯坦'], '科学与艺术的关系')">
+            <h3>🎨 科学与艺术对话</h3>
+            <p>达芬奇与爱因斯坦探讨科学与艺术的关系</p>
+            <div>参与者：达芬奇、爱因斯坦</div>
+            <div>话题：科学与艺术的关系</div>
+        </div>
+    </div>
+    
+    <h2>API测试</h2>
+    <button onclick="testAPI()">测试推荐组合API</button>
+    <button onclick="testInitialize()">测试初始化对话API</button>
+    
+    <div id="apiResults"></div>
+
+    <script>
+        function log(message, type = 'info') {
+            const debugLog = document.getElementById('debugLog');
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.className = type;
+            logEntry.textContent = `[${timestamp}] ${message}`;
+            debugLog.appendChild(logEntry);
+            debugLog.scrollTop = debugLog.scrollHeight;
+            
+            // 限制日志条目数量
+            if (debugLog.children.length > 20) {
+                debugLog.removeChild(debugLog.firstChild);
+            }
+        }
+
+        function testClick(name, characters, topic) {
+            log(`点击了卡片：${name}`, 'success');
+            log(`参与者：${characters.join(', ')}`);
+            log(`话题：${topic}`);
+            
+            // 模拟启动对话
+            startDialogueWithCombination({
+                name: name,
+                characters: characters,
+                topic: topic,
+                mode: 'discussion'
+            });
+        }
+
+        async function startDialogueWithCombination(combination) {
+            log(`开始启动对话：${combination.name}`, 'success');
+            
+            try {
+                const response = await fetch('/api/dialogue/initialize', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        characterIds: combination.characters,
+                        topic: combination.topic
+                    })
+                });
+
+                log(`初始化响应状态：${response.status}`);
+                const result = await response.json();
+                log(`初始化响应数据：${JSON.stringify(result, null, 2)}`);
+                
+                if (result.success) {
+                    log(`对话会话创建成功！会话ID：${result.data.sessionId}`, 'success');
+                    showAPIResult('success', `对话会话已创建！会话ID：${result.data.sessionId}`);
+                } else {
+                    log(`对话初始化失败：${result.error}`, 'error');
+                    showAPIResult('error', result.error);
+                }
+            } catch (error) {
+                log(`对话初始化错误：${error.message}`, 'error');
+                showAPIResult('error', '启动对话失败：' + error.message);
+            }
+        }
+
+        async function testAPI() {
+            log('测试推荐组合API...');
+            try {
+                const response = await fetch('/api/dialogue/recommended-combinations');
+                const result = await response.json();
+                
+                if (result.success) {
+                    log(`API测试成功，获取到 ${result.data.length} 个组合`, 'success');
+                    showAPIResult('success', `API测试成功，获取到 ${result.data.length} 个组合`);
+                } else {
+                    log(`API测试失败：${result.error}`, 'error');
+                    showAPIResult('error', result.error);
+                }
+            } catch (error) {
+                log(`API测试错误：${error.message}`, 'error');
+                showAPIResult('error', 'API测试失败：' + error.message);
+            }
+        }
+
+        async function testInitialize() {
+            log('测试初始化对话API...');
+            try {
+                const response = await fetch('/api/dialogue/initialize', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        characterIds: ['爱因斯坦'],
+                        topic: '测试话题'
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    log(`初始化测试成功，会话ID：${result.data.sessionId}`, 'success');
+                    showAPIResult('success', `初始化测试成功，会话ID：${result.data.sessionId}`);
+                } else {
+                    log(`初始化测试失败：${result.error}`, 'error');
+                    showAPIResult('error', result.error);
+                }
+            } catch (error) {
+                log(`初始化测试错误：${error.message}`, 'error');
+                showAPIResult('error', '初始化测试失败：' + error.message);
+            }
+        }
+
+        function showAPIResult(type, message) {
+            const resultsDiv = document.getElementById('apiResults');
+            const resultDiv = document.createElement('div');
+            resultDiv.className = type;
+            resultDiv.textContent = message;
+            resultsDiv.appendChild(resultDiv);
+            
+            // 3秒后自动移除
+            setTimeout(() => {
+                if (resultDiv.parentNode) {
+                    resultDiv.remove();
+                }
+            }, 3000);
+        }
+
+        // 页面加载完成
+        window.onload = function() {
+            log('页面加载完成，开始测试...', 'success');
+        };
+    </script>
+</body>
+</html>
+

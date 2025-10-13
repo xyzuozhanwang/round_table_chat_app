@@ -367,39 +367,107 @@
     </div>
 
     <script>
+        // 全局错误处理
+        window.onerror = function(message, source, lineno, colno, error) {
+            console.error('JavaScript错误:', {message, source, lineno, colno, error});
+            const debugLog = document.getElementById('debugLog') || document.body;
+            const errorDiv = document.createElement('div');
+            errorDiv.style.cssText = 'background: #f8d7da; color: #721c24; padding: 10px; margin: 10px 0; border-radius: 4px;';
+            errorDiv.textContent = `JavaScript错误: ${message} (行: ${lineno})`;
+            debugLog.appendChild(errorDiv);
+            return true;
+        };
+
+        // 未处理的Promise拒绝处理
+        window.addEventListener('unhandledrejection', function(event) {
+            console.error('未处理的Promise拒绝:', event.reason);
+            const debugLog = document.getElementById('debugLog') || document.body;
+            const errorDiv = document.createElement('div');
+            errorDiv.style.cssText = 'background: #f8d7da; color: #721c24; padding: 10px; margin: 10px 0; border-radius: 4px;';
+            errorDiv.textContent = `Promise错误: ${event.reason}`;
+            debugLog.appendChild(errorDiv);
+        });
+
         let currentSessionId = null;
 
-        // 页面加载时获取推荐组合
+        // 页面加载时获取推荐组合和配置卡片
         window.onload = function() {
+            console.log('Page loaded, starting to load combinations and cards...');
             loadRecommendedCombinations();
+            loadConfigCards();
         };
+
+        let allCombinations = [];
 
         // 加载推荐组合
         async function loadRecommendedCombinations() {
+            console.log('Loading recommended combinations...');
             try {
                 const response = await fetch('/api/dialogue/recommended-combinations');
+                console.log('Combinations response status:', response.status);
                 const result = await response.json();
+                console.log('Combinations data:', result);
                 
                 if (result.success) {
-                    displayCombinations(result.data);
+                    console.log('Successfully loaded', result.data.length, 'combinations');
+                    allCombinations = result.data;
+                    displayCombinations(allCombinations);
                 } else {
+                    console.error('Failed to load combinations:', result.error);
                     showCombinationError('加载推荐组合失败：' + result.error);
                 }
             } catch (error) {
+                console.error('Error loading combinations:', error);
                 showCombinationError('加载推荐组合失败：' + error.message);
+            }
+        }
+
+        // 加载配置卡片
+        async function loadConfigCards() {
+            console.log('Loading config cards...');
+            try {
+                const response = await fetch('/api/config/cards/list');
+                console.log('Config cards response status:', response.status);
+                const result = await response.json();
+                console.log('Config cards data:', result);
+                
+                if (result.success) {
+                    console.log('Successfully loaded', result.data.length, 'config cards');
+                    // 合并推荐组合和配置卡片，去重
+                    const combined = [...allCombinations];
+                    result.data.forEach(card => {
+                        if (!combined.some(c => c.name === card.name)) {
+                            combined.push(card);
+                        }
+                    });
+                    allCombinations = combined;
+                    displayCombinations(allCombinations);
+                } else {
+                    console.error('Failed to load config cards:', result.error);
+                }
+            } catch (error) {
+                console.error('Error loading config cards:', error);
             }
         }
 
         // 显示推荐组合
         function displayCombinations(combinations) {
+            console.log('Displaying combinations:', combinations);
             const grid = document.getElementById('combinationGrid');
             
+            if (!grid) {
+                console.error('Grid element not found!');
+                return;
+            }
+            
             if (combinations.length === 0) {
+                console.log('No combinations to display');
                 grid.innerHTML = '<div class="error">暂无推荐组合</div>';
                 return;
             }
 
-            grid.innerHTML = combinations.map((combination, index) => {
+            console.log('Creating HTML for', combinations.length, 'combinations');
+            const html = combinations.map((combination, index) => {
                 const icons = {
                     '物理学家辩论': '⚡',
                     '科学与艺术对话': '🎨',
@@ -413,16 +481,21 @@
                 const icon = icons[combination.name] || '💬';
                 
                 return `
-                    <div class="combination-card" onclick="selectCombination(${index})">
+                    <div class="combination-card" onclick="selectCombination(${index})" style="cursor: pointer;">
                         <h3>${icon} ${combination.name}</h3>
                         <p>${combination.description}</p>
                         <div class="characters">
                             ${combination.characters.map(char => `<span class="character-tag">${char}</span>`).join('')}
                         </div>
-                        <div class="topic">${combination.topic}</div>
+                        <div class="topic">话题：${combination.topic}</div>
+                        <div class="mode">模式：${combination.mode || 'discussion'}</div>
                     </div>
                 `;
             }).join('');
+            
+            console.log('Setting grid HTML');
+            grid.innerHTML = html;
+            console.log('Combinations displayed successfully');
         }
 
         // 显示组合加载错误
@@ -433,42 +506,67 @@
 
         // 选择组合
         function selectCombination(index) {
-            // 这里可以添加组合选择的逻辑
-            // 暂时使用快速开始功能
-            const combinationIds = ['physics-debate', 'science-art', 'experimental-science', 'cross-era', 'future-tech', 'innovation-collision', 'modern-tech-trio'];
-            if (combinationIds[index]) {
-                startQuickDialogue(combinationIds[index]);
+            console.log('selectCombination called with index:', index);
+            
+            // 直接从allCombinations数组中获取数据，而不是从DOM元素中提取
+            if (index >= 0 && index < allCombinations.length) {
+                const combination = allCombinations[index];
+                console.log('Selected combination:', combination);
+                
+                // 直接启动对话，使用组合信息
+                startDialogueWithCombination({
+                    name: combination.name,
+                    characters: combination.characters,
+                    topic: combination.topic,
+                    mode: combination.mode || 'discussion'
+                });
+            } else {
+                console.error('Invalid combination index:', index);
+                showMessage('error', '无效的组合选择');
             }
         }
 
-        // 快速开始对话
-        async function startQuickDialogue(combinationId) {
+        // 使用组合信息启动对话
+        async function startDialogueWithCombination(combination) {
+            console.log('startDialogueWithCombination called with:', combination);
+            
             try {
-                const response = await fetch(`/api/dialogue/quick-start/${combinationId}`, {
+                // 创建对话会话
+                const response = await fetch('/api/dialogue/initialize', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
                     },
-                    body: JSON.stringify({})
+                    body: JSON.stringify({
+                        characterIds: combination.characters,
+                        topic: combination.topic
+                    })
                 });
 
+                console.log('Initialize response status:', response.status);
                 const result = await response.json();
+                console.log('Initialize response data:', result);
                 
                 if (result.success) {
                     currentSessionId = result.data.sessionId;
+                    console.log('Session created:', currentSessionId);
+                    
                     document.getElementById('sessionId').textContent = currentSessionId;
                     document.getElementById('dialogueArea').style.display = 'flex';
                     document.getElementById('noSession').style.display = 'none';
                     
                     // 显示成功消息
-                    showMessage('success', `对话会话已创建！参与者：${result.data.combination.characters.map(c => c.name).join('、')}`);
+                    showMessage('success', `对话会话已创建！参与者：${combination.characters.join('、')}`);
                     
                     // 生成第一个回应
+                    console.log('Starting to generate first response...');
                     await generateResponse();
                 } else {
+                    console.error('Dialogue initialization failed:', result.error);
                     showMessage('error', result.error);
                 }
             } catch (error) {
+                console.error('Dialogue initialization error:', error);
                 showMessage('error', '启动对话失败：' + error.message);
             }
         }

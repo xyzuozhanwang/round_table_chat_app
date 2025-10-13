@@ -5,9 +5,29 @@ const app = express();
 const http = require('http').Server(app);
 const io = require('socket.io')(http);
 
-// 数据库连接
-const connectDB = require('./config/database');
-connectDB();
+// MongoDB 自动管理器
+const MongoDBManager = require('./services/MongoDBManager');
+const mongoManager = new MongoDBManager();
+
+// 应用启动函数
+async function startApplication() {
+  console.log('🚀 启动圆桌聊天应用...');
+  
+  // 1. 确保 MongoDB 运行
+  const mongoStarted = await mongoManager.ensureRunning();
+  
+  // 2. 连接数据库
+  const { connectDB, isMemoryMode } = require('./config/database');
+  const connected = await connectDB();
+  
+  if (connected) {
+    console.log('✅ 数据库连接成功');
+  } else {
+    console.log('📝 使用内存存储模式');
+  }
+  
+  return { mongoStarted, dbConnected: connected };
+}
 
 // 中间件
 app.use(cors());
@@ -19,11 +39,13 @@ const knowledgeBaseRoutes = require('./routes/knowledgeBase');
 const dialogueRoutes = require('./routes/dialogue');
 const knowledgeRagRoutes = require('./routes/knowledge-rag');
 const enhancedKnowledgeRagRoutes = require('./routes/enhancedKnowledgeRag');
+const configRoutes = require('./routes/config');
 
 app.use('/api/knowledge-base', knowledgeBaseRoutes);
 app.use('/api/dialogue', dialogueRoutes);
 app.use('/api/knowledge-rag', knowledgeRagRoutes);
 app.use('/api/enhanced-knowledge-rag', enhancedKnowledgeRagRoutes);
+app.use('/api/config', configRoutes);
 
 // 初始化数据路由
 app.post('/api/init-data', async (req, res) => {
@@ -72,11 +94,53 @@ io.on('connection', (socket) => {
   });
 });
 
-const port = process.env.PORT || 3000;
-http.listen(port, () => {
-  console.log(`服务器运行在端口 ${port}`);
-  console.log(`知识库API: http://localhost:${port}/api/knowledge-base`);
-  console.log(`本地知识库RAG API: http://localhost:${port}/api/knowledge-rag`);
-  console.log(`增强版知识库RAG API: http://localhost:${port}/api/enhanced-knowledge-rag`);
-  console.log(`初始化数据: POST http://localhost:${port}/api/init-data`);
+// 启动服务器函数
+async function startServer() {
+  try {
+    // 先完成应用初始化
+    const { mongoStarted, dbConnected } = await startApplication();
+    
+    const port = process.env.PORT || 3000;
+    
+    http.listen(port, () => {
+      console.log('');
+      console.log('🎉 应用启动完成！');
+      console.log(`📊 MongoDB: ${mongoStarted ? '✅ 运行中' : '❌ 未运行'}`);
+      console.log(`💾 数据库: ${dbConnected ? '✅ 已连接' : '📝 内存模式'}`);
+      console.log(`🌐 服务器: ✅ 运行在端口 ${port}`);
+      console.log('');
+      console.log('🔗 访问地址:');
+      console.log(`   主页: http://localhost:${port}`);
+      console.log(`   对话演示: http://localhost:${port}/dialogue-demo.html`);
+      console.log(`   调试页面: http://localhost:${port}/debug-dialogue.html`);
+      console.log(`   配置管理: http://localhost:${port}/config-management.html`);
+      console.log('');
+      console.log('📡 API 端点:');
+      console.log(`   知识库API: http://localhost:${port}/api/knowledge-base`);
+      console.log(`   本地知识库RAG: http://localhost:${port}/api/knowledge-rag`);
+      console.log(`   增强版知识库RAG: http://localhost:${port}/api/enhanced-knowledge-rag`);
+      console.log(`   配置管理API: http://localhost:${port}/api/config`);
+      console.log(`   初始化数据: POST http://localhost:${port}/api/init-data`);
+    });
+    
+  } catch (error) {
+    console.error('❌ 应用启动失败:', error.message);
+    process.exit(1);
+  }
+}
+
+// 优雅关闭处理
+process.on('SIGINT', async () => {
+  console.log('\n🛑 正在关闭应用...');
+  await mongoManager.stop();
+  process.exit(0);
 });
+
+process.on('SIGTERM', async () => {
+  console.log('\n🛑 正在关闭应用...');
+  await mongoManager.stop();
+  process.exit(0);
+});
+
+// 启动应用
+startServer();
