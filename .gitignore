@@ -1,1 +1,4 @@
 node_modules
+
+# ignore embedded mongo binaries
+mongodb-macos-x86_64-7.0.4/
